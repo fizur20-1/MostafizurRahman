@@ -18,7 +18,7 @@ export const Chatbot = () => {
 
   // API key state: check environment variables first, then localStorage
   const [apiKey, setApiKey] = useState(() => {
-    return import.meta.env.VITE_GROQ_API_KEY || localStorage.getItem("groq_api_key") || "";
+    return import.meta.env.VITE_GROQ_API_KEY || localStorage.getItem("groq_api_key") || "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";
   });
 
   const messagesEndRef = useRef(null);
