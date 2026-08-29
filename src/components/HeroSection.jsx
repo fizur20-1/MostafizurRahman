@@ -1,50 +1,47 @@
-import { ArrowDown } from "lucide-react";
+import { Github, Linkedin, Facebook, Download, Mail } from "lucide-react";
+
+const assetBase = import.meta.env.BASE_URL;
 
 export const HeroSection = () => {
-    return (
-        <section 
-        id="hero" 
-        className="min-h-screen flex flex-col justify-center items-center px-4"
-        > 
-        <div className=" container max-w-4xl mx-auto text-center z-10">
-            <div className="space-y-6">
-                <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
-                    <span className="opacity-0 animate-fade-in">Hi, I'm</span>
+  return (
+    <section id="hero" className="hero section-split">
+      <div className="section-kicker">01 / Intro</div>
 
-                     <span className="text-primary opacity-0 animate-fade-in-delay-1">
-                        {" "}
-                         Mostafizur
-                    </span>
-                      <span 
-                      className="text-gradient ml-2 opacity-0 animate-fade-in-delay-2"> 
-                      {" "}
-                      Rahman 
-                    </span>
+      <div className="hero-content hero-layout">
+        <div className="hero-copy text-left">
+          <p className="overline">Software Engineer · .NET · Full-stack</p>
+          <h1>Hello! I’m Mostafizur.</h1>
+          <p className="lead">
+            I build multi-tenant .NET systems, integration-heavy backend workflows, and AI-powered business tools.
+          </p>
+          <p className="summary">
+            My current work centers on Alfred SMS at Wafi Solutions, an AI-assisted SMS assistant platform integrating Twilio, Google APIs, Outlook, HubSpot, Salesforce, Plaid, Zapier, n8n, and authenticated MCP (Model Context Protocol) automation.
+          </p>
 
-                    
-                </h1>
-
-                <p className="text-lg md:text-xl mt-6 max-w-2xl mx-auto opacity-0 animate-fade-in-delay-3">
-                    🚀 On a mission to sharpen my skills and grow into a strong Software Engineer,  
-                    while building impactful applications that make a difference. 
-                 </p>
-                <div className="pt-4 opacity-0 animate-fade-in-delay-4">
-                    <a href="#projects" className="cosmic-button">
-                        View My Work
-                    </a>
-                </div>
-            </div>
-            
+          <div className="hero-links" aria-label="Featured links">
+            <a href="https://github.com/fizur20-1" target="_blank" rel="noreferrer">
+              <Github className="link-icon" size={16} />
+              <span>GitHub</span>
+            </a>
+            <a href="https://www.linkedin.com/in/mostafizur-rahman-fahim/" target="_blank" rel="noreferrer">
+              <Linkedin className="link-icon link-icon-contact" size={16} />
+              <span>LinkedIn</span>
+            </a>
+            <a href="https://www.facebook.com/Mostafizur.rahman776" target="_blank" rel="noreferrer">
+              <Facebook className="link-icon link-icon-contact" size={16} />
+              <span>Facebook</span>
+            </a>
+            <a href={`${assetBase}MD._MOSTAFIZUR_RAHMAN_CV.pdf`} download>
+              <Download className="link-icon" size={16} />
+              <span>Download CV</span>
+            </a>
+            <a href="#contact">
+              <Mail className="link-icon link-icon-contact" size={16} />
+              <span>Contact</span>
+            </a>
+          </div>
         </div>
-
-        <div className="absolute bottom-8 left1/2 transform -traslate-x1/2 flex flex-col items-center animate-bounce">
-        <span className="text-sm text-muted-foreground mb-2">
-            Scroll 
-        </span>
-        <ArrowDown className="h-5 w-5 text-primary" />
-             
-        </div>
-
-        </section>
-    );
-}       
+      </div>
+    </section>
+  );
+};
