@@ -7,6 +7,7 @@ import { AwardsSection } from "../components/AwardsSection";
 import { SkillsSection } from "../components/SkillsSection";
 import { ContactSection } from "../components/ContactSection";
 import { Footer } from "../components/Footer";
+import { Chatbot } from "../components/Chatbot";
 
 export const Home = () => {
   return (
@@ -22,6 +23,7 @@ export const Home = () => {
         <ContactSection />
       </main>
       <Footer />
+      <Chatbot />
     </>
   );
 };
