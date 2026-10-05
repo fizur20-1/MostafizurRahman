@@ -2,12 +2,16 @@
 
 :root {
   --ash-bg: #e5e5e2;
+  --ash-glass: rgba(229, 229, 226, 0.55);
+  --ash-glass-scroll: rgba(229, 229, 226, 0.2);
   --ash-text: #4c4c48;
   --ash-border: rgba(17, 17, 16, 0.12);
 }
 
 html.dark {
   --ash-bg: #2b2b29;
+  --ash-glass: rgba(43, 43, 41, 0.55);
+  --ash-glass-scroll: rgba(43, 43, 41, 0.2);
   --ash-text: #c2c2be;
   --ash-border: rgba(255, 255, 255, 0.08);
 }
@@ -32,8 +36,17 @@ html.dark {
   max-width: calc(100vw - 64px);
   height: 52px;
   border-radius: 26px;
-  background: var(--ash-bg);
+  background: var(--ash-glass);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   cursor: pointer;
+}
+
+/* More see-through while the page is scrolling */
+.chatbot-wrapper.closed.scrolling {
+  background: var(--ash-glass-scroll);
+  backdrop-filter: blur(6px) saturate(140%);
+  -webkit-backdrop-filter: blur(6px) saturate(140%);
 }
 
 .chatbot-wrapper.closed:hover {

@@ -3,6 +3,18 @@ import { Sparkle, Send, RefreshCw, X, CornerDownLeft } from "lucide-react";
 import { CHATBOT_SYSTEM_PROMPT } from "../lib/userProfile";
 import "./Chatbot.css";
 
+// Fallback order: when one model is rate-limited/busy/removed, the next is tried.
+// Chat models available on Groq as of 2026-10 (check: GET https://api.groq.com/openai/v1/models).
+const GROQ_MODELS = [
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
+  "allam-2-7b",
+];
+
+// Optional extra keys (comma-separated) so a second account takes over when the first runs out.
+const EXTRA_KEYS = (import.meta.env.VITE_GROQ_API_KEYS || "").split(",").map((k) => k.trim());
+
 export const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -18,11 +30,28 @@ export const Chatbot = () => {
 
   // API key state: check environment variables first, then localStorage
   const [apiKey, setApiKey] = useState(() => {
-    return import.meta.env.VITE_GROQ_API_KEY || localStorage.getItem("groq_api_key") || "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";
+    return import.meta.env.VITE_GROQ_API_KEY || localStorage.getItem("groq_api_key") || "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";
   });
 
+  const [isScrolling, setIsScrolling] = useState(false);
+  const lastWorkingRef = useRef(0);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  // Flag scrolling so the closed pill turns more transparent; clears 250ms after scroll stops
+  useEffect(() => {
+    let timer;
+    const onScroll = () => {
+      setIsScrolling(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIsScrolling(false), 250);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer);
+    };
+  }, []);
 
   // Auto-scroll to bottom of messages
   const scrollToBottom = () => {
@@ -70,6 +99,50 @@ export const Chatbot = () => {
     setShowConfig(true);
   };
 
+  // Try every key × model combo, starting from the last one that worked, until one answers.
+  const askGroq = async (apiMessages) => {
+    const keys = [...new Set([apiKey, ...EXTRA_KEYS].filter(Boolean))];
+    const combos = keys.flatMap((key) => GROQ_MODELS.map((model) => ({ key, model })));
+    let lastError;
+
+    for (let i = 0; i < combos.length; i++) {
+      const idx = (lastWorkingRef.current + i) % combos.length;
+      const { key, model } = combos[idx];
+      try {
+        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${key}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model,
+            messages: apiMessages,
+            temperature: 0.3,
+            max_tokens: 800,
+          }),
+          signal: AbortSignal.timeout(20000), // busy model → move on
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData?.error?.message || `HTTP error! status: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const reply = data?.choices?.[0]?.message?.content?.trim();
+        if (!reply) throw new Error("Empty response");
+
+        lastWorkingRef.current = idx;
+        return reply;
+      } catch (error) {
+        console.warn(`Groq ${model} failed, trying next:`, error.message);
+        lastError = error;
+      }
+    }
+    throw lastError;
+  };
+
   const sendMessage = async (textToSend) => {
     const userMessage = textToSend.trim();
     if (!userMessage) return;
@@ -95,27 +168,7 @@ export const Chatbot = () => {
         }))
       ];
 
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${apiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "groq/compound",
-          messages: apiMessages,
-          temperature: 0.3,
-          max_tokens: 800,
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData?.error?.message || `HTTP error! status: ${response.status}`);
-      }
-
-      const data = await response.json();
-      const assistantReply = data.choices[0].message.content;
+      const assistantReply = await askGroq(apiMessages);
 
       setMessages((prev) => [...prev, { role: "assistant", content: assistantReply }]);
     } catch (error) {
@@ -254,7 +307,7 @@ export const Chatbot = () => {
 
   return (
     <div 
-      className={`chatbot-wrapper ${isOpen ? "open" : "closed"}`}
+      className={`chatbot-wrapper ${isOpen ? "open" : "closed"}${isScrolling ? " scrolling" : ""}`}
       onClick={handleWrapperClick}
     >
       {/* CLOSED PILL VIEW */}
