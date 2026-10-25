@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fizur20-1.github.io/MostafizurRahman/sitemap.xml

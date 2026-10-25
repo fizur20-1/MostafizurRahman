@@ -10,7 +10,7 @@ export const HeroSection = () => {
       <div className="hero-content hero-layout">
         <div className="hero-copy text-left">
           <p className="overline">Software Engineer · .NET · Full-stack</p>
-          <h1>Hello! I’m Mostafizur.</h1>
+          <h1>Hello! I’m Mostafizur Rahman.</h1>
           <p className="lead">
             I build multi-tenant .NET systems, integration-heavy backend workflows, and AI-powered business tools.
           </p>
