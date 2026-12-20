@@ -1,19 +1,24 @@
 import { useState, useEffect, useRef } from "react";
 import { Sparkle, Send, RefreshCw, X, CornerDownLeft } from "lucide-react";
-import { CHATBOT_SYSTEM_PROMPT } from "../lib/userProfile";
+import { localAnswer } from "../lib/localAnswer";
 import "./Chatbot.css";
 
-// Fallback order: when one model is rate-limited/busy/removed, the next is tried.
-// Chat models available on Groq as of 2026-10 (check: GET https://api.groq.com/openai/v1/models).
-const GROQ_MODELS = [
-  "openai/gpt-oss-120b",
-  "qwen/qwen3.8-27b",
-  "openai/gpt-oss-20b",
-  "allam-2-7b",
-];
+// Proxy that holds the AI key (see worker/README.md). No key belongs in this file.
+const CHAT_API_URL = import.meta.env.VITE_CHAT_API_URL;
 
-// Optional extra keys (comma-separated) so a second account takes over when the first runs out.
-const EXTRA_KEYS = (import.meta.env.VITE_GROQ_API_KEYS || "").split(",").map((k) => k.trim());
+const askAssistant = async (history) => {
+  if (!CHAT_API_URL) throw new Error("No chat service configured");
+  const response = await fetch(CHAT_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: history.slice(-8) }),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const { reply } = await response.json();
+  if (!reply) throw new Error("Empty response");
+  return reply;
+};
 
 export const Chatbot = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -25,16 +30,7 @@ export const Chatbot = () => {
   ]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [showConfig, setShowConfig] = useState(false);
-  const [tempKey, setTempKey] = useState("");
-
-  // API key state: check environment variables first, then localStorage
-  const [apiKey, setApiKey] = useState(() => {
-    return import.meta.env.VITE_GROQ_API_KEY || localStorage.getItem("groq_api_key") || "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";
-  });
-
   const [isScrolling, setIsScrolling] = useState(false);
-  const lastWorkingRef = useRef(0);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -70,128 +66,31 @@ export const Chatbot = () => {
     }
   }, [messages, isOpen, isLoading]);
 
-  // If no API key is configured, automatically open the settings overlay when opening the chat
-  useEffect(() => {
-    if (isOpen && !apiKey) {
-      setShowConfig(true);
-    }
-  }, [isOpen, apiKey]);
-
   const handleWrapperClick = () => {
     if (!isOpen) {
       setIsOpen(true);
     }
   };
 
-  const handleSaveKey = (e) => {
-    e.preventDefault();
-    if (tempKey.trim()) {
-      localStorage.setItem("groq_api_key", tempKey.trim());
-      setApiKey(tempKey.trim());
-      setShowConfig(false);
-      setTempKey("");
-    }
-  };
-
-  const handleClearKey = () => {
-    localStorage.removeItem("groq_api_key");
-    setApiKey("");
-    setShowConfig(true);
-  };
-
-  // Try every key × model combo, starting from the last one that worked, until one answers.
-  const askGroq = async (apiMessages) => {
-    const keys = [...new Set([apiKey, ...EXTRA_KEYS].filter(Boolean))];
-    const combos = keys.flatMap((key) => GROQ_MODELS.map((model) => ({ key, model })));
-    let lastError;
-
-    for (let i = 0; i < combos.length; i++) {
-      const idx = (lastWorkingRef.current + i) % combos.length;
-      const { key, model } = combos[idx];
-      try {
-        const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${key}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            model,
-            messages: apiMessages,
-            temperature: 0.3,
-            max_tokens: 800,
-          }),
-          signal: AbortSignal.timeout(20000), // busy model → move on
-        });
-
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData?.error?.message || `HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        const reply = data?.choices?.[0]?.message?.content?.trim();
-        if (!reply) throw new Error("Empty response");
-
-        lastWorkingRef.current = idx;
-        return reply;
-      } catch (error) {
-        console.warn(`Groq ${model} failed, trying next:`, error.message);
-        lastError = error;
-      }
-    }
-    throw lastError;
-  };
-
   const sendMessage = async (textToSend) => {
     const userMessage = textToSend.trim();
     if (!userMessage) return;
-
-    // Check API Key
-    if (!apiKey) {
-      setShowConfig(true);
-      return;
-    }
 
     const updatedMessages = [...messages, { role: "user", content: userMessage }];
     setMessages(updatedMessages);
     setInputValue("");
     setIsLoading(true);
 
+    let reply;
     try {
-      // Build API messages payload
-      const apiMessages = [
-        { role: "system", content: CHATBOT_SYSTEM_PROMPT },
-        ...updatedMessages.map((msg) => ({
-          role: msg.role === "user" ? "user" : "assistant",
-          content: msg.content
-        }))
-      ];
-
-      const assistantReply = await askGroq(apiMessages);
-
-      setMessages((prev) => [...prev, { role: "assistant", content: assistantReply }]);
+      reply = await askAssistant(updatedMessages);
     } catch (error) {
-      console.error("Error communicating with Groq API:", error);
-      
-      const isRateLimit = error.message?.toLowerCase().includes("rate limit") || 
-                          error.message?.includes("429") || 
-                          error.message?.toLowerCase().includes("too many requests");
-                          
-      const fallbackContent = isRateLimit
-        ? "Oops! It looks like my AI model is experiencing a temporary rate limit due to high volume. Please wait a few seconds and try sending your message again, or feel free to contact Mostafizur directly via email (fahim.dcc2017@gmail.com) or phone (+88 01631451275)!"
-        : "Oops! I encountered a temporary connection issue. Please try sending your message again in a few moments, or feel free to contact Mostafizur directly via email (fahim.dcc2017@gmail.com) or phone (+88 01631451275)!";
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: fallbackContent
-        }
-      ]);
-    } finally {
-      setIsLoading(false);
+      console.warn("Chat service unavailable, answering locally:", error.message);
+      reply = localAnswer(userMessage);
     }
+
+    setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+    setIsLoading(false);
   };
 
   const handleSuggestionClick = (query) => {
@@ -348,47 +247,6 @@ export const Chatbot = () => {
             </div>
           </div>
 
-          {/* Settings overlay panel */}
-          {showConfig && (
-            <div className="chatbot-settings-panel">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className="chatbot-settings-title">Groq Configuration</span>
-                <button className="chatbot-control-btn" onClick={() => setShowConfig(false)}>
-                  <X size={14} />
-                </button>
-              </div>
-              <p className="chatbot-settings-desc">
-                Please add your <strong>Groq API Key</strong> below to chat. It is securely saved in your browser local storage.
-              </p>
-              
-              <form onSubmit={handleSaveKey} className="chatbot-key-form">
-                <input
-                  type="password"
-                  className="chatbot-key-input"
-                  placeholder={apiKey ? "••••••••••••••••" : "gsk_..."}
-                  value={tempKey}
-                  onChange={(e) => setTempKey(e.target.value)}
-                  required
-                />
-                
-                <div className="chatbot-key-actions">
-                  <button type="submit" className="chatbot-key-btn">
-                    Save Key
-                  </button>
-                  {apiKey && (
-                    <button 
-                      type="button" 
-                      onClick={handleClearKey} 
-                      className="chatbot-key-btn clear"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </form>
-            </div>
-          )}
-
           {/* Messages scroll content */}
           <div className="chatbot-messages-feed">
             {messages.map((msg, index) => (
@@ -468,12 +326,12 @@ export const Chatbot = () => {
                 placeholder="Ask me anything..."
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                disabled={isLoading || showConfig}
+                disabled={isLoading}
               />
               <button
                 type="submit"
                 className="chatbot-action-send-btn"
-                disabled={!inputValue.trim() || isLoading || showConfig}
+                disabled={!inputValue.trim() || isLoading}
                 title="Send Prompt"
               >
                 <Send size={14} />

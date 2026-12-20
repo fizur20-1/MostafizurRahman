@@ -306,87 +306,9 @@ html.dark {
 }
 
 /* Settings Overlay */
-.chatbot-settings-panel {
-  position: absolute;
-  inset: 56px 0 0 0;
-  background: var(--surface-strong);
-  z-index: 50;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  animation: panel-slide-up 0.25s cubic-bezier(0.25, 1, 0.5, 1);
-}
-
 @keyframes panel-slide-up {
   from { opacity: 0; transform: translateY(15px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.chatbot-settings-title {
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.chatbot-settings-desc {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-
-.chatbot-key-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.chatbot-key-input {
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line-strong);
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
-  outline: none;
-  font-family: var(--font-sans);
-}
-
-.chatbot-key-input:focus {
-  border-color: var(--text);
-}
-
-.chatbot-key-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.chatbot-key-btn {
-  flex: 1;
-  background: var(--text);
-  color: var(--bg);
-  border: none;
-  padding: 10px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-}
-
-.chatbot-key-btn:hover {
-  opacity: 0.9;
-}
-
-.chatbot-key-btn.clear {
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--line-strong);
-}
-
-.chatbot-key-btn.clear:hover {
-  background: var(--surface);
 }
 
 /* Footer & Ash Input Form */
